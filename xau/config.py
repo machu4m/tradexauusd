@@ -1,8 +1,9 @@
 """Single source of truth for paths, clocks, sessions, costs and risk rules."""
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW = Path("/home/user/data_raw")          # downloaded MT5 CSVs (not committed)
+RAW = Path(os.environ.get("XAU_RAW", "/home/user/data_raw"))  # MT5 CSV exports (not committed)
 DATA = ROOT / "data"                        # parquet cache (gitignored)
 REPORTS = ROOT / "reports"
 

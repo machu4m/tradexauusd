@@ -1,0 +1,99 @@
+//@version=5
+// XAU Regime Panel - regime-aware XAUUSD playbook (TradingView version of tools/mt5/XAU_Regime_Panel.mq5)
+// Same maths as xau/regime.py: ATR(20)% and 20-day efficiency ratio ranked against the previous 252
+// daily bars, SMA50 bias, label taken from the last COMPLETED daily bar (no repaint).
+// Note: TradingView daily bars usually close at 17:00 New York, Exness D1 bars are UTC days, so ranks
+// can differ slightly from the MT5 panel. Use M5 for the Asia-breakout signal.
+indicator("XAU Regime Panel", shorttitle="XAU Regime", overlay=true, max_lines_count=100, max_labels_count=100)
+
+riskA    = input.float(0.50, "Risk % grade A", step=0.05)
+riskB    = input.float(0.25, "Risk % grade B", step=0.05)
+equity   = input.float(10000, "Account equity ($)")
+contract = input.float(100, "Contract size (oz per 1.00 lot)")
+showAsia = input.bool(true, "Asia range + London-KZ breakout")
+
+f_regime() =>
+    atr  = ta.sma(ta.tr(true), 20)
+    atrp = atr / close
+    er   = math.abs(close - close[20]) / math.sum(math.abs(ta.change(close)), 20)
+    vr   = ta.percentrank(atrp, 252) / 100
+    tk   = ta.percentrank(er, 252) / 100
+    b    = close > ta.sma(close, 50) ? 1 : -1
+    [vr[1], tk[1], atr[1], atrp[1], b[1]]
+
+[vr, tk, atrD, atrpD, biasD] = request.security(syminfo.tickerid, "D", f_regime(), lookahead=barmerge.lookahead_on)
+isT  = tk >= 0.5
+isV  = vr >= 0.5
+reg  = isT ? (isV ? "TV" : "TC") : (isV ? "RV" : "RC")
+regName = reg == "TV" ? "Trending & volatile" : reg == "TC" ? "Trending & calm" : reg == "RV" ? "Ranging & volatile" : "Ranging & calm"
+biasTxt = biasD == 1 ? "UP" : "DOWN"
+
+// ---- Asia range (20:00-00:00 NY) and first London-KZ (02:00-05:00 NY) M5 close beyond it
+TZ = "America/New_York"
+nyH = hour(time, TZ)
+inAsia = nyH >= 20
+inKZ = nyH >= 2 and nyH < 5
+var float aH = na
+var float aL = na
+var bool done = true
+if inAsia and not inAsia[1]
+    aH := high
+    aL := low
+    done := false
+else if inAsia
+    aH := math.max(aH, high)
+    aL := math.min(aL, low)
+if showAsia and not inAsia and inAsia[1] and not na(aH)
+    tEnd = timestamp(TZ, year(time, TZ), month(time, TZ), dayofmonth(time, TZ), 16, 59)
+    line.new(time, aH, tEnd, aH, xloc=xloc.bar_time, color=color.blue)
+    line.new(time, aL, tEnd, aL, xloc=xloc.bar_time, color=color.blue)
+    line.new(time, (aH + aL) / 2, tEnd, (aH + aL) / 2, xloc=xloc.bar_time, color=color.blue, style=line.style_dotted)
+
+aMid = (aH + aL) / 2
+dir = 0
+if showAsia and inKZ and not done and timeframe.isintraday and barstate.isconfirmed
+    dir := close > aH ? 1 : close < aL ? -1 : 0
+    if dir != 0
+        done := true                        // first breakout of the window only
+gradeAsia = reg == "TC" ? "A" : reg == "TV" ? "B" : ""
+risk = math.abs(close - aMid)
+signal = dir != 0 and gradeAsia != "" and dir == biasD and risk >= 0.05 * atrD and risk <= 0.5 * atrD
+if signal
+    lots = math.floor(equity * (gradeAsia == "A" ? riskA : riskB) / 100 / (risk * contract) / 0.01) * 0.01
+    label.new(bar_index, dir == 1 ? low : high, str.format("{0} ({1})\nstop {2,number,#.##}\ntarget {3,number,#.##}\nlots {4,number,#.##}",
+         dir == 1 ? "LONG" : "SHORT", gradeAsia, aMid, close + dir * 2 * risk, lots),
+         style=dir == 1 ? label.style_label_up : label.style_label_down, color=color.new(color.green, 15), textcolor=color.white, size=size.small)
+plotshape(signal and dir == 1, "Asia breakout long", shape.triangleup, location.belowbar, color.lime, size=size.small)
+plotshape(signal and dir == -1, "Asia breakout short", shape.triangledown, location.abovebar, color.red, size=size.small)
+alertcondition(signal, "Asia breakout (playbook)", "XAU playbook: Asia-range breakout in bias direction, allowed by regime")
+bgcolor(showAsia and inKZ ? color.new(color.yellow, 92) : na, title="London KZ")
+
+// ---- panel
+f_dxb(h, m) =>
+    str.format_time(timestamp(TZ, year(timenow, TZ), month(timenow, TZ), dayofmonth(timenow, TZ), h, m), "HH:mm", "Asia/Dubai")
+var table tb = table.new(position.top_right, 1, 12, bgcolor=color.new(color.black, 15), border_width=1)
+if barstate.islast
+    rc = reg == "TV" ? color.orange : reg == "TC" ? color.lime : reg == "RV" ? color.red : color.silver
+    sd = biasTxt + " only"
+    rows = array.new_string()
+    cols = array.new_color()
+    array.push(rows, "XAU REGIME  Dubai " + str.format_time(timenow, "HH:mm", "Asia/Dubai") + " | NY " + str.format_time(timenow, "HH:mm", TZ)), array.push(cols, color.white)
+    array.push(rows, "Regime " + reg + "  " + regName + " | bias " + biasTxt), array.push(cols, rc)
+    array.push(rows, "vol rank " + str.tostring(vr, "#.##") + " | trend rank " + str.tostring(tk, "#.##") + " | ATR20 " + str.tostring(atrD, "#.#")), array.push(cols, color.silver)
+    array.push(rows, "Allowed today:"), array.push(cols, color.white)
+    if reg == "TV"
+        array.push(rows, " A  Wave-3 M15 pullback, " + sd + ", " + str.tostring(riskA) + "% risk"), array.push(cols, color.lime)
+        array.push(rows, " B  Asia breakout London KZ, " + sd + ", " + str.tostring(riskB) + "%"), array.push(cols, color.yellow)
+    else if reg == "TC"
+        array.push(rows, " A  Asia breakout London KZ, " + sd + ", " + str.tostring(riskA) + "% risk"), array.push(cols, color.lime)
+        array.push(rows, " B  Wave-3 M15 / PDH-PDL break / bias day, " + sd + ", " + str.tostring(riskB) + "%"), array.push(cols, color.yellow)
+    else if reg == "RV"
+        array.push(rows, " B  Wave-3 M15 pullback, both ways, " + str.tostring(riskB) + "%"), array.push(cols, color.yellow)
+    else
+        array.push(rows, " Nothing - NO EDGE in Ranging & calm. Stand aside."), array.push(cols, color.red)
+    array.push(rows, "Asia " + f_dxb(20, 0) + "-" + f_dxb(0, 0) + " | London KZ " + f_dxb(2, 0) + "-" + f_dxb(5, 0) + " | NY open " + f_dxb(8, 0) + "-" + f_dxb(11, 0) + " Dubai"), array.push(cols, color.silver)
+    array.push(rows, "News (no entries +/-10 min): " + f_dxb(8, 30) + ", " + f_dxb(10, 0) + ", " + f_dxb(14, 0) + " | flat by " + f_dxb(16, 59) + " Dubai"), array.push(cols, color.silver)
+    array.push(rows, "Max 2 trades/day | stop day -2R or 3 losses | stop week -4R"), array.push(cols, color.silver)
+    array.push(rows, "Target 2R, stop to entry at 1R | skip if spread+$0.10 > 20% of stop"), array.push(cols, color.silver)
+    for i = 0 to array.size(rows) - 1
+        table.cell(tb, 0, i, array.get(rows, i), text_color=array.get(cols, i), text_size=size.small, text_halign=text.align_left)

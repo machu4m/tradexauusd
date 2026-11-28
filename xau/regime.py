@@ -30,6 +30,8 @@ def merge_sundays(d1: pd.DataFrame, last_complete=None) -> pd.DataFrame:
     d = d1.copy()
     if last_complete is not None:
         d = d[d["ts"] <= pd.Timestamp(last_complete)]
+        while len(d) and d["ts"].iloc[-1].dayofweek == 6:   # Sunday whose Monday is unfinished
+            d = d.iloc[:-1]
     d["date"] = d["ts"].dt.normalize()
     sun = d["ts"].dt.dayofweek == 6
     d.loc[sun, "date"] += pd.Timedelta(days=1)
