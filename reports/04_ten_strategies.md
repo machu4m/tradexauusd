@@ -1,0 +1,17 @@
+# Ten course strategies - backtest on Exness XAUUSDm M1 (May 2017 - Nov 2026)
+
+Same engine and costs as the playbook: recorded spread + $0.10, stop-first on same-minute hits, target 2R, stop to entry at 1R, flat by 16:59 NY, news windows blocked, skip if cost > 20% of stop. Win % = trades closed in profit after costs. Rules fixed in advance where the course was vague (see xau/strategies10.py).
+
+| # | Strategy | Trades | Win % | Hit 2R | Avg R | 2017-23 | 2024-26 | 1.5x costs | Years + | Verdict | With SMA50 bias | Best regime cell |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | S1_PO3_sweep_FVG | 3011 | 28% | 21% | -0.11 | -0.15 | -0.05 | -0.16 | 20% | NO EDGE: negative 2017-23; losing 2024-26; <60% years positive; fails at 1.5x costs | -0.08 | TC/with_bias: -0.02R n345 -> NO EDGE (negative 2017-23; <60% years positive; fails at 1.5x costs) |
+| 2 | S2_4H_two_candle_FVG | 540 | 33% | 17% | -0.04 | -0.08 | +0.05 | -0.07 | 30% | NO EDGE: negative 2017-23; <60% years positive; fails at 1.5x costs | -0.00 | RV/all: +0.05R n155 -> NO EDGE (<200 trades) |
+| 3 | S3_VolumeProfile_LVN | 805 | 24% | 23% | -0.14 | -0.07 | -0.19 | -0.19 | 30% | NO EDGE: negative 2017-23; losing 2024-26; <60% years positive; fails at 1.5x costs | -0.15 | RV/all: -0.05R n256 -> NO EDGE (losing 2024-26; <60% years positive; fails at 1.5x costs) |
+| 4 | S4_Trendline_retest | 983 | 26% | 25% | -0.11 | -0.20 | -0.08 | -0.17 | 11% | NO EDGE: negative 2017-23; losing 2024-26; <60% years positive; fails at 1.5x costs | -0.11 | TC/all: -0.00R n251 -> NO EDGE (negative 2017-23; <60% years positive; fails at 1.5x costs) |
+| 5 | S5_False_breakout_box | 240 | 32% | 27% | +0.03 | -0.02 | +0.14 | -0.01 | 40% | NO EDGE: negative 2017-23; <60% years positive; fails at 1.5x costs | +0.17 | RV/with_bias: +0.46R n26 -> NO EDGE (<200 trades) |
+| 6 | S6_NY_SD_IFVG | 350 | 31% | 17% | -0.12 | -0.12 | -0.12 | -0.16 | 10% | NO EDGE: negative 2017-23; losing 2024-26; <60% years positive; fails at 1.5x costs | -0.09 | TV/all: +0.03R n91 -> NO EDGE (<200 trades; negative 2017-23; fails at 1.5x costs) |
+| 7 | S7_NY_1H_sweep_FVG_CHOCH | 680 | 31% | 15% | -0.13 | -0.15 | -0.09 | -0.17 | 20% | NO EDGE: negative 2017-23; losing 2024-26; <60% years positive; fails at 1.5x costs | -0.10 | RV/with_bias: -0.00R n88 -> NO EDGE (<200 trades; negative 2017-23; <60% years positive; fails at 1.5x costs) |
+| 7 | S7_NY_1H_sweep_FVG | 1409 | 28% | 19% | -0.12 | -0.16 | -0.06 | -0.17 | 10% | NO EDGE: negative 2017-23; losing 2024-26; <60% years positive; fails at 1.5x costs | -0.09 | TV/with_bias: -0.01R n190 -> NO EDGE (<200 trades; negative 2017-23; <60% years positive; fails at 1.5x costs) |
+| 8 | S8_Pivot_retest | 2118 | 26% | 24% | -0.10 | -0.18 | -0.04 | -0.15 | 10% | NO EDGE: negative 2017-23; losing 2024-26; <60% years positive; fails at 1.5x costs | -0.08 | RV/with_bias: -0.04R n347 -> NO EDGE (negative 2017-23; <60% years positive; fails at 1.5x costs) |
+| 9 | S9_3touch_TL_break_4H | 324 | 30% | 17% | -0.08 | -0.15 | +0.11 | -0.10 | 20% | NO EDGE: negative 2017-23; <60% years positive; fails at 1.5x costs | -0.26 | RC/all: +0.07R n70 -> NO EDGE (<200 trades; <60% years positive) |
+| 10 | S10_Daily_range_reversal | 1447 | 30% | 21% | -0.07 | -0.07 | -0.07 | -0.11 | 30% | NO EDGE: negative 2017-23; losing 2024-26; <60% years positive; fails at 1.5x costs | -0.10 | RV/all: +0.06R n371 -> EDGE |

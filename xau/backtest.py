@@ -115,6 +115,13 @@ def simulate(mk: Market, cand: pd.DataFrame) -> pd.DataFrame:
                     continue
             k = i0 + f
             entry = max(r.level, o[k]) if s > 0 else min(r.level, o[k])
+        elif r.kind == "limit":                                   # buy below / sell above market
+            hh, ll = h[i0:i1 + 1], l[i0:i1 + 1]
+            f = _first(ll <= r.level) if s > 0 else _first(hh >= r.level)
+            if f < 0:
+                continue
+            k = i0 + f
+            entry = min(r.level, o[k]) if s > 0 else max(r.level, o[k])
         else:
             k = i0
             entry = o[k]
@@ -167,3 +174,20 @@ def simulate(mk: Market, cand: pd.DataFrame) -> pd.DataFrame:
     for m in C.COST_STRESS:
         t[f"r_{m:g}x"] = t.gross_r - m * t.cost_r
     return t
+
+
+def block_news(mk: Market) -> int:
+    """News stand-in (no calendar): block entries 10 min either side of first-Friday 08:30 NY and of
+    any 08:30 / 10:00 / 14:00 NY minute whose range is >= 4x the median of the previous hour."""
+    rng = pd.Series(mk.h - mk.l)
+    base = rng.rolling(60).median().shift(1).to_numpy()
+    ny = pd.DatetimeIndex(mk.ts_ny)
+    rel = np.isin(mk.ny_min, [8 * 60 + 30, 10 * 60, 14 * 60])
+    nfp = (mk.ny_min == 8 * 60 + 30) & (ny.dayofweek == 4) & (ny.day <= 7)
+    ev = np.flatnonzero((rel & (rng.to_numpy() >= 4 * base)) | nfp)
+    tsm = mk.ts.astype("datetime64[m]").astype(np.int64)
+    blk = np.zeros(len(mk.o) + 1, dtype=np.int32)
+    np.add.at(blk, np.searchsorted(tsm, tsm[ev] - 10), 1)
+    np.add.at(blk, np.searchsorted(tsm, tsm[ev] + 11), -1)
+    mk.blocked = np.cumsum(blk)[:-1] > 0
+    return len(ev)
