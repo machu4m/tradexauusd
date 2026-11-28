@@ -158,6 +158,8 @@ def simulate(mk: Market, cand: pd.DataFrame) -> pd.DataFrame:
                 e, ex, out = k + tg, tgt, "target"
             else:
                 e, ex, out = j1, c[j1], "time"
+        elif tg >= 0:                                             # breakeven disabled: target before stop
+            e, ex, out = k + tg, tgt, "target"
         else:
             e, ex, out = j1, c[j1], "time"
         gross = (ex - entry) * s / risk
