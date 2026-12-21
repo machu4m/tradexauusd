@@ -30,6 +30,8 @@ Honest caveat: a year-by-year walk-forward of the selection process made only **
 | `scripts/s1…s5` | the pipeline: data audit → regimes → backtest → validation → playbook PDF |
 | `reports/` | outputs: data audit, regime study, verdicts, every cell's metrics (`cells_all.csv`), daily regime labels |
 | `tools/pretrade_check.py` | GO / NO-GO plus lot size, with every risk rule hard-coded |
+| `tools/mt5/XAU_Demo_EA.mq5` | demo forward-test EA: the tested setups, risk rules and CSV logs |
+| `tools/review_demo.py` | weekly review of the EA log against the backtest |
 | `tools/mt5/XAU_Regime_Panel.mq5` | MT5 panel: regime, allowed setups, Dubai clock, Asia range, London-KZ breakout alert |
 | `tools/pine/XAU_Regime_Panel.pine` | the same panel for TradingView |
 
@@ -44,6 +46,25 @@ python -c "from xau import data; print(data.build_cache())"
 python scripts/s1_data_audit.py && python scripts/s2_regimes.py && python scripts/s3_backtest.py && python scripts/s4_validate.py
 python scripts/s5_playbook_pdf.py   # needs Chromium; set CHROME=/path/to/chrome
 ```
+
+## Demo forward-test EA
+
+`tools/mt5/XAU_Demo_EA.mq5` trades only the setups that passed the backtest, with the same rules (2R target, stop to entry at 1R, entries 20:00-15:00 NY, flat 16:59 NY, max 2 trades/day, -2R/3-loss day stop, -4R week stop, cost <= 20% of stop, no entries +/-10 min of high-impact USD news via the MT5 calendar). It refuses to run on a real account.
+
+| Code | Setup | Regime and grade |
+|---|---|---|
+| W3 | Wave-3 pullback M15 | TV: A 0.50% (bias) · TC: B 0.25% (bias) · RV: B (both ways) |
+| AS | Asia-range breakout, London killzone | TC: A 0.50% (bias) · TV: B 0.25% (bias) |
+| F4 | 4H two-candle + M15 FVG (gap 0.25 ATR, market entry) | any regime, with bias, B 0.25% |
+
+Setup on the Windows laptop or a Windows VPS (must stay on 24/5):
+1. Open an Exness **demo** account (USD, $10,000, Standard), log in with MT5, open an **XAUUSDm M15** chart.
+2. MT5: File → Open Data Folder → `MQL5/Experts`, copy `XAU_Demo_EA.mq5` there. Open it in MetaEditor and press **Compile** (F7). Send any errors back to Claude.
+3. Tools → Options → Expert Advisors: tick *Allow algorithmic trading*. Drag the EA onto the chart, keep the defaults, press **Algo Trading** on the toolbar.
+4. The top-left text shows regime, bias, trades today and day/week R. Optional first check: Strategy Tester, XAUUSDm, M15, *Every tick based on real ticks*, 2024-2026.
+5. Every week send `XAU_DemoEA_trades.csv` and `XAU_DemoEA_signals.csv` from `%APPDATA%\MetaQuotes\Terminal\Common\Files` and run `python tools/review_demo.py XAU_DemoEA_trades.csv XAU_DemoEA_signals.csv`.
+
+Judge after about 60 trades (2-3 months). A setup that is clearly below its backtest after 30+ trades gets paused.
 
 ## Pre-trade check
 
